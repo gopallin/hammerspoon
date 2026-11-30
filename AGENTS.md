@@ -148,6 +148,31 @@ Each entry lists the files that are worth opening first.
 - `spotlight/`: webview launcher over Safari bookmarks/history + Ghostty
   commands. `safari.lua`, `ghostty.lua`, `browser.lua` (URL safety),
   `panel.lua` (webview + template), `handlers.lua` (the `hs.urlevent` binds).
+- `grayscale/`: turns the **whole screen** grayscale while the frontmost browser
+  tab is on a domain in `config.DOMAINS`, or the frontmost app is in
+  `config.APPS` (iPhone Mirroring, `com.apple.ScreenContinuity`). macOS has no per-window colour filter,
+  so everything on screen goes gray, not just the browser. `domain.lua` (pure
+  host matching, label-boundary suffix), `browser.lua` (AppleScript for the
+  front tab's URL — needs the Automation permission per browser),
+  `display.lua` (owns the system colour filter and the one `hs.task` that
+  writes it).
+    - **Do not use `hs.screen.setForceToGray()`.** On macOS 27 it sets a legacy
+      CoreGraphics flag and `getForceToGray()` reads back `true`, while the
+      screen stays in colour. The switch the system honours is
+      MediaAccessibility's `MADisplayFilterPrefSetCategoryEnabled` (the Color
+      Filters toggle in System Settings), reached through `/usr/bin/python3` +
+      `ctypes` because Hammerspoon's Lua has no FFI. The readback lies; only
+      looking at the screen verifies this.
+    - Event-driven, no polling: app activation plus `hs.window.filter`'s
+      `windowFocused` / `windowTitleChanged` for the configured browsers,
+      debounced. A navigation that changes the domain without changing the
+      window title would be missed until the next event.
+    - Grayscale is system state, not Lua state — `hs.reload()` does not undo it.
+      `display.lua` therefore starts with an *unknown* cache so the first
+      evaluation always writes, and the module overrides a grayscale filter the
+      user turned on by hand in System Settings.
+    - It **fails open** (colour) when the URL cannot be read, unlike keycap's
+      masking: this is a nudge, not a privacy control. URLs are never logged.
 - `launchd_manager/`: generates and loads user LaunchAgents from `config.lua`.
   Manual only — call `deployLaunchd()` from the console.
 
