@@ -18,6 +18,7 @@ local eventTap = nil
 local focusChangeTap = nil
 local appWatcher = nil
 local expireTimer = nil
+local messageTimer = nil
 
 local function updateDisplay()
     canvas.update(buffer.items(), protection.isProtected())
@@ -55,6 +56,25 @@ local function syncExpireTimer()
     end)
 end
 
+local function stopMessageTimer()
+    if messageTimer then messageTimer:stop(); messageTimer = nil end
+end
+
+-- 在按鍵框裡短暫顯示一行訊息（例如 copy_on_select 的「Copied N chars」）。
+-- 先清空緩衝區，訊息才不會跟按鍵字元混在一起；新訊息直接取代舊的並重新計時。
+-- 沒呼叫過 M.start() 也能用：canvas 是第一次用到才建立的。
+function M.flash(message)
+    if not message or message == "" then return end
+    stopMessageTimer()
+    stopExpireTimer()
+    buffer.clear()
+    canvas.showMessage(message)
+    messageTimer = hs.timer.doAfter(config.MESSAGE_TTL, function()
+        messageTimer = nil
+        updateDisplay()   -- 緩衝區是空的，所以這會還原並藏起 canvas
+    end)
+end
+
 function M.cyclePrivacy()
     local mode = protection.cycleMode()
     buffer.clear()
@@ -75,6 +95,7 @@ local function onKeyDown(event)
 
     local char = keymap.resolveKeyText(keyCode, event:getCharacters())
     if char ~= "" then
+        stopMessageTimer()   -- 按鍵優先：訊息被這一鍵蓋掉，updateDisplay() 會還原框
         buffer.push(char, prefix, keyCode)
         buffer.pruneExpired()
         updateDisplay()
@@ -117,6 +138,7 @@ function M.stop()
     if focusChangeTap then focusChangeTap:stop(); focusChangeTap = nil end
     if appWatcher then appWatcher:stop(); appWatcher = nil end
     stopExpireTimer()
+    stopMessageTimer()
     protection.stop()
     canvas.destroy()
     buffer.clear()
