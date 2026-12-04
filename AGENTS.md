@@ -107,6 +107,11 @@ Each entry lists the files that are worth opening first.
       skipped that repaint, so every expiry left a lock on screen until the next
       keystroke overwrote it — which reads, correctly, as "the lock shows up no
       matter what I type".
+    - `M.flash(message)` is keycap's public message slot (used by
+      `copy_on_select/`). It clears the key buffer, draws the message in a
+      smaller font in a box widened leftward, and is never masked. The next
+      keystroke or `MESSAGE_TTL` ends it; `canvas.update()` restores the key
+      layout, so every path back to keys goes through `leaveMessageMode()`.
     - The probe calls `hs.axuielement.systemWideElement()`. There is no
       `systemElement()` — the module called that for months, the `pcall` ate the
       throw, and the probe never inspected a single field. Fail-open hid it;
@@ -173,6 +178,24 @@ Each entry lists the files that are worth opening first.
       user turned on by hand in System Settings.
     - It **fails open** (colour) when the URL cannot be read, unlike keycap's
       masking: this is a nudge, not a privacy control. URLs are never logged.
+- `copy_on_select/`: system-wide copy-on-select. Drag (≥ `DRAG_THRESHOLD` px),
+  double/triple click or Shift+click copies the selection, and
+  `keycap.flash()` shows "Copied N chars to clipboard" in keycap's box.
+  `gesture.lua` / `decide.lua` are pure and covered by `test.lua`
+  (`luajit modules/copy_on_select/test.lua`); `selection.lua` owns AX reads,
+  the `cmd+c` fallback and its changeCount check timer.
+    - AX first: read the focused element's `AXSelectedText`. Fall back to
+      `cmd+c` **only when AX is unreadable** (`nil`). An empty string means the
+      app answers AX and nothing is selected — sending `cmd+c` there copies
+      canvas objects. Apps that return `""` for a real selection go in
+      `config.FORCE_KEYSTROKE_APPS`; apps where dragging is not selecting
+      (Finder) go in `config.EXCLUDED_APPS`.
+    - Same rule as keycap: the mouse tap only records positions and schedules a
+      timer; AX and the keystroke run in `hs.timer.doAfter`, never in the tap.
+    - The fallback's synthetic `cmd+c` passes through keycap's key tap, so a
+      "⌘C" can blink before the flash message replaces it.
+    - The clipboard is overwritten on every selection, by design — no toggle,
+      no restore.
 - `launchd_manager/`: generates and loads user LaunchAgents from `config.lua`.
   Manual only — call `deployLaunchd()` from the console.
 

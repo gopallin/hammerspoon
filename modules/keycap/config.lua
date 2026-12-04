@@ -5,6 +5,13 @@ return {
     CANVAS_WIDTH     = 170,
     CANVAS_HEIGHT    = 38,
 
+    -- 訊息模式（M.flash，例如 copy_on_select 的「Copied N chars」）。
+    -- 框寬 CANVAS_WIDTH 配 FONT_SIZE 只放得下幾個按鍵，所以訊息改用小字，
+    -- 框依文字寬度向左加寬（右下角不動）。
+    MESSAGE_FONT_SIZE = 14,
+    MESSAGE_PADDING   = 14,    -- 文字左右各留多少 px
+    MESSAGE_TTL       = 1.5,   -- 秒；時間到或下一次按鍵就回到按鍵顯示
+
     -- 緩衝區
     CHAR_BUFFER_LENGTH     = 8,    -- 畫面上最多顯示幾個字
     CHAR_TTL_SECONDS       = 1.5,  -- 一個字停留多久後消失
